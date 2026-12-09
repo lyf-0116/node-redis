@@ -18,6 +18,16 @@ import RedisClient, { AnyRedisClientOptions, RedisClientOptions, RedisClientType
 export { RedisClient, AnyRedisClientOptions, RedisClientOptions, RedisClientType };
 export const createClient = RedisClient.create;
 export { CommandParser } from './lib/client/parser';
+export { executeBatchWrite } from './lib/client/batch-write';
+export type {
+  BatchWriteInput,
+  BatchWriteEntryInput,
+  BatchWriteOptions,
+  BatchWriteResult,
+  BatchWriteEntryResult,
+  BatchWriteStatus,
+  BatchWriteEntryState
+} from './lib/client/batch-write';
 
 import { RedisClientPool, RedisPoolOptions, RedisClientPoolType } from './lib/client/pool';
 export { RedisClientPool, RedisClientPoolType, RedisPoolOptions };

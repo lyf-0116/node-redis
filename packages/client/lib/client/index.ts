@@ -12,6 +12,7 @@ import { PUBSUB_TYPE, PubSubType, PubSubListener, PubSubTypeListeners, ChannelLi
 import { Command, CommandSignature, TypeMapping, CommanderConfig, RedisFunction, RedisFunctions, RedisModules, RedisScript, RedisScripts, ReplyUnion, RespVersions, RedisArgument, ReplyWithTypeMapping, SimpleStringReply, TransformReply, CommandArguments, DEFAULT_RESP } from '../RESP/types';
 import RedisClientMultiCommand, { RedisClientMultiCommandType } from './multi-command';
 import { MULTI_MODE, MultiMode, RedisMultiQueuedCommand } from '../multi-command';
+import { executeBatchWrite, type BatchWriteInput, type BatchWriteOptions, type BatchWriteResult } from './batch-write';
 import HELLO, { HelloOptions } from '../commands/HELLO';
 import { ScanOptions, ScanCommonOptions } from '../commands/SCAN';
 import { RedisLegacyClient, RedisLegacyClientType } from './legacy-mode';
@@ -2232,6 +2233,33 @@ export default class RedisClient<
   }
 
   multi = this.MULTI;
+
+  /**
+   * Sends an ordered batch of write commands as a single pipelined request and returns
+   * one adjudicated result per position. A server rejection at one position is reported
+   * as that position's `server-error` instead of failing the whole batch; a connection
+   * break while replies are still arriving yields `status: 'interrupted'`, with the
+   * positions whose replies already arrived judged exactly and the rest marked
+   * `unknown`. Pass `idempotencyKey` to make `result.retry()` safe for counters and
+   * sets: retried positions reuse the same server-side dedup tokens.
+   *
+   * This path is separate from `multi()`/`EXEC` and does not change transaction
+   * semantics, request order, or positional return shapes.
+   */
+  async batchWrite<T = unknown>(
+    input: BatchWriteInput,
+    options?: BatchWriteOptions
+  ): Promise<BatchWriteResult<T>> {
+    return executeBatchWrite<T>({
+      queue: this._self.#queue,
+      scheduleWrite: () => this._self.#maybeScheduleWrite(),
+      typeMapping: this._commandOptions?.typeMapping,
+      keyPrefix: this._self._keyPrefix,
+      commandTimeout: this._commandOptions?.timeout,
+      commandAbortSignal: this._commandOptions?.abortSignal,
+      commandRejectInFlight: this._commandOptions?.rejectInFlight
+    }, input, options);
+  }
 
   /**
    * Async iterator over the keyspace, issuing paged `SCAN` calls and yielding one array
